@@ -6,28 +6,51 @@
   <meta name="color-scheme" content="dark">
   <title>Video Copilot</title>
   <link rel="stylesheet" href="/styles.css">
+  <script defer src="/supabase.js"></script>
   <script type="module" src="/app.mjs"></script>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="/" aria-label="Video Copilot home"><span class="mark" aria-hidden="true">▶</span> Video Copilot</a>
-    <span class="local"><span aria-hidden="true"></span> Local workspace</span>
+    <div class="account-meta"><span class="local" id="account-email"></span><button id="signout" type="button" hidden>Sign out</button></div>
   </header>
   <main>
-    <section class="intro" aria-labelledby="page-title">
-      <h1 id="page-title">Footage organizer</h1>
-      <p>Import a folder of clips, review suggested labels, and build bins for your edit.</p>
+    <section class="panel auth" id="auth-view">
+      <h1>Organize your vlog footage</h1>
+      <p class="hint">Sign in to create a project, sort clips and export bins for your edit.</p>
+      <form id="auth-form" hidden>
+        <label>Email <input id="email" type="email" autocomplete="email" required></label>
+        <label>Password <input id="password" type="password" autocomplete="current-password" required minlength="6"></label>
+        <div class="export-actions"><button class="primary" type="submit">Sign in</button><button id="signup" type="submit">Create account</button></div>
+      </form>
+      <p id="auth-status" class="hint" role="status"></p>
+    </section>
+    <section id="project-view" hidden>
+      <div class="intro"><h1>Your vlog projects</h1><p>Start a new edit or pick up where you left off.</p></div>
+      <form id="create-form" class="panel create-form">
+        <label>Project name <input id="project-name" required maxlength="100" placeholder="Weekend in Toronto"></label>
+        <button class="primary" type="submit">Create project</button>
+      </form>
+      <p id="account-status" class="hint" role="status"></p>
+      <div id="project-list" class="project-list"></div>
+      <button id="more-projects" type="button" hidden>Load more projects</button>
+    </section>
+    <section id="editor-view" hidden>
+    <section class="intro">
+      <button id="back" type="button">← All projects</button>
+      <h1 id="active-project"></h1>
+      <p>Upload your clips, review the labels, and export the organized project.</p>
     </section>
     <div class="workspace">
       <aside class="setup">
         <section class="panel">
-          <h2>Source footage</h2>
+          <h2>Upload footage</h2>
           <form id="import-form">
-            <label for="source">Folder path</label>
-            <input id="source" type="text" placeholder="C:\Footage\Wedding" required spellcheck="false" autocomplete="off">
-            <p class="hint">Includes supported video files in subfolders.</p>
+            <label for="source">Choose video files</label>
+            <input id="source" type="file" multiple accept="video/*,.mxf,.mts,.m2ts,.crm">
+            <p class="hint">Video copies are saved on this computer.</p>
             <label class="toggle"><input id="vision" type="checkbox" disabled> Auto-label with local AI</label>
-            <button class="primary" id="import" type="submit">Import &amp; analyze</button>
+            <button class="primary" id="import" type="submit">Upload &amp; organize</button>
           </form>
           <div id="scan-actions" hidden>
             <button id="stop" type="button" hidden>Stop after this clip</button>
@@ -58,7 +81,7 @@
           </div>
           <div class="export-actions">
             <button id="csv" type="button" disabled>Download CSV</button>
-            <button id="export" type="button" disabled>Export copies</button>
+            <button id="export" type="button" disabled>Export project folder</button>
           </div>
         </header>
         <div class="filters">
@@ -70,6 +93,7 @@
         <div id="results"></div>
       </section>
     </div>
+    </section>
   </main>
 
   <dialog id="clip-dialog">
@@ -87,12 +111,12 @@
   </dialog>
 
   <dialog id="export-dialog">
-    <div class="dialog-heading"><h2>Export organized copies</h2><button id="close-export" type="button">Close</button></div>
+    <div class="dialog-heading"><h2>Export project folder</h2><button id="close-export" type="button">Close</button></div>
     <p id="export-detail" class="hint"></p>
     <form id="export-form">
       <label for="destination">Destination folder path</label>
       <input id="destination" type="text" required spellcheck="false" autocomplete="off">
-      <p class="hint">Creates a new export folder within this destination. Source files stay in place.</p>
+      <p class="hint">Creates a new export folder within this destination. All analyzed clips are included.</p>
       <button class="primary" id="start-export" type="submit">Copy clips</button>
     </form>
     <p id="export-status" role="status"></p>

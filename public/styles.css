@@ -88,3 +88,15 @@ textarea { resize: vertical; }
   .library-header { flex-wrap: wrap; }
   .clip-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.account-meta { display: flex; gap: .75rem; align-items: center; min-width: 0; }
+#account-email { overflow: hidden; text-overflow: ellipsis; }
+.auth { max-width: 440px; margin: 4vh auto; padding: clamp(1.1rem, 4vw, 2rem); }
+.auth h1 { font-size: 2.25rem; }
+.auth form, #auth-status, #account-status { margin-top: 1rem; }
+.create-form { display: flex; align-items: end; max-width: 560px; gap: .8rem; }
+.create-form label { flex: 1; min-width: 0; }
+.project-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: .75rem; margin: 1rem 0; }
+.project-card { display: grid; gap: .45rem; text-align: left; padding: 1rem; overflow-wrap: anywhere; }
+#back { margin-bottom: 1rem; }
+#source::file-selector-button { background: var(--raised); color: inherit; border: 1px solid var(--line); border-radius: 5px; margin-right: .35rem; padding: .2rem .4rem; }

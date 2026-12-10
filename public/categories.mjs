@@ -2,14 +2,14 @@ export const unknown = "Unknown";
 
 export const contextFields = {
   moment: {
-    label: "Wedding moment",
-    options: ["Getting ready", "Details", "First look", "Ceremony", "Portraits",
-      "Cocktail hour", "Reception", "Speeches", "Dancing", "Exit", "Other", "Mixed", unknown],
+    label: "Vlog segment",
+    options: ["Intro / outro", "Talking head", "Daily life", "Travel / transit", "Food / drink",
+      "Tutorial / demo", "Activity / event", "Interview", "B-roll / cutaway", "Other", "Mixed", unknown],
   },
   location: {
     label: "Location type",
-    options: ["Prep room", "Ceremony space", "Reception space", "Garden / park", "Street / urban",
-      "Vehicle", "Other indoors", "Other outdoors", "Mixed", unknown],
+    options: ["Home / studio", "Cafe / restaurant", "Shop / market", "Street / urban", "Nature / outdoors",
+      "Vehicle / transit", "Event venue", "Other indoors", "Other outdoors", "Mixed", unknown],
   },
   shot: {
     label: "Shot size",
@@ -20,7 +20,6 @@ export const contextFields = {
 export const groupFields = {
   ...contextFields,
   camera: { label: "Camera model" },
-  sourceFolder: { label: "Source subfolder", readOnly: true },
   lens: { label: "Lens model" },
   lensType: { label: "Lens type", options: ["Prime", "Zoom", unknown] },
   focalLength: { label: "Focal length" },

@@ -121,8 +121,8 @@ const schema = {
 
 const prompt = [
   "Label this clip using these three frames from 25%, 50%, and 75% of its duration, in order.",
-  "Give one wedding moment, visible location type, and shot size. Use Mixed for visible changes across frames.",
-  "Use Unknown when the frames do not provide enough evidence. Use Other for a recognizable context outside the options.",
+  "Give one vlog segment, visible location type, and shot size. Use Mixed for visible changes across frames.",
+  "Use Unknown when the frames do not provide enough evidence. Use Other for recognizable footage outside the options. Use Talking head for someone visibly addressing camera and B-roll / cutaway for illustrative scenery or details. Do not assume a clip is an intro or outro without visible evidence.",
   "Distinguish framing (e.g. Medium means roughly waist-up) from the actual focal length or lens.",
   "Write one short observation about visible subjects or activity. Do not identify people, infer an address, or infer speech from audio.",
 ].join(" ");

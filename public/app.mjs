@@ -1,4 +1,5 @@
-import { cleanLabels, groupFields, unknown } from "./categories.mjs";
+import { request as api, setupAccount } from "./account.mjs";
+import { groupFields, unknown } from "./categories.mjs";
 
 const byId = id => document.getElementById(id);
 const source = byId("source");
@@ -44,15 +45,104 @@ function activeFields() {
   return [group.value, secondary.value].filter(Boolean);
 }
 
-async function api(path, data) {
-  const response = await fetch("/api/" + path, data && {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
+let user = null;
+let projectOffset = 0;
+let savingGrouping = Promise.resolve();
+let projectListRequest = 0;
+
+function show(view) {
+  for (const id of ["auth", "project", "editor"]) byId(id + "-view").hidden = id !== view;
+}
+
+async function listProjects(append = false) {
+  const requestId = ++projectListRequest;
+  const target = byId("project-list");
+  const more = byId("more-projects");
+  const notice = byId("account-status");
+  more.disabled = true;
+  if (!append) {
+    projectOffset = 0;
+    target.replaceChildren();
+  }
+  notice.textContent = "Loading projects…";
+  try {
+    const rows = await api("projects", { offset: projectOffset });
+    if (requestId !== projectListRequest) return;
+    for (const row of rows) {
+      const button = node("button", null, "project-card");
+      button.type = "button";
+      button.append(node("strong", row.name),
+        node("span", new Date(row.created_at).toLocaleDateString(), "hint"));
+      button.addEventListener("click", () => openProject(row.id));
+      target.append(button);
+    }
+    projectOffset += rows.length;
+    more.hidden = rows.length < 30;
+    notice.textContent = projectOffset ? "" : "Your saved projects will appear here.";
+  } catch (error) {
+    if (requestId === projectListRequest) notice.textContent = error.message;
+  } finally {
+    more.disabled = false;
+  }
+}
+
+function clearProject() {
+  for (const clip of clips) disposeFrames(clip);
+  project = null;
+  clips = [];
+  visible = [];
+}
+
+async function openProject(id) {
+  const notice = byId("account-status");
+  try {
+    notice.textContent = "Opening project…";
+    const result = await api("open", { project: id });
+    if (!user) return;
+    clearProject();
+    project = { id: result.id, name: result.name };
+    clips = result.clips;
+    group.value = Object.hasOwn(groupFields, result.grouping?.[0]) ? result.grouping[0] : "moment";
+    updateSecondary();
+    secondary.value = result.grouping?.[1] || "";
+    byId("active-project").textContent = result.name;
+    byId("search").value = "";
+    byId("review").checked = false;
+    byId("destination").value = "";
+    progress.hidden = true;
+    source.value = "";
+    status.textContent = clips.length ? "" : "Choose your first batch of clips to get started.";
+    show("editor");
+    refreshResults();
+    if (!clips.length) source.focus();
+  } catch (error) {
+    notice.textContent = error.message;
+  }
+}
+
+function persistGrouping() {
+  const data = { project: project.id, fields: activeFields() };
+  savingGrouping = savingGrouping.then(() => api("grouping", data)).catch(error => {
+    if (project?.id === data.project) status.textContent = "Could not save grouping. " + error.message;
   });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
-  return result;
+}
+
+async function onUser(next) {
+  if (next && next.id === user?.id) return;
+  user = next;
+  byId("account-email").textContent = user?.email || "";
+  byId("signout").hidden = !user;
+  if (!user) {
+    projectListRequest++;
+    clearProject();
+    byId("project-list").replaceChildren();
+    if (clipDialog.open) clipDialog.close();
+    if (exportDialog.open) exportDialog.close();
+    show("auth");
+    return;
+  }
+  show("project");
+  await listProjects();
 }
 
 function candidates() {
@@ -63,6 +153,8 @@ function updateControls() {
   source.disabled = busy;
   vision.disabled = busy || !modelReady || checkingModel;
   byId("import").disabled = busy;
+  byId("back").disabled = busy;
+  byId("signout").disabled = busy;
   byId("refresh-model").disabled = busy || checkingModel;
   const remaining = candidates();
   byId("scan-actions").hidden = !busy && !remaining.length;
@@ -72,7 +164,7 @@ function updateControls() {
   resume.hidden = busy || !remaining.length;
   resume.textContent = remaining.some(clip => !clip.ready) ? "Continue analysis" : "Run auto-labeling";
   byId("csv").disabled = busy || !visible.length;
-  byId("export").disabled = busy || !visible.length;
+  byId("export").disabled = busy || !clips.some(clip => clip.ready);
 }
 
 async function checkModel() {
@@ -117,11 +209,11 @@ async function scan(queue) {
   progress.value = 0;
   for (const [index, clip] of queue.entries()) {
     if (stopped) break;
-    if (clip.manual) continue;
+    if (clip.manual || !project) continue;
     status.textContent = mode + " · " + (index + 1) + " of " + queue.length + " · " + clip.name;
     try {
       const result = await api("analyze", { project: project.id, id: clip.id, vision: useVision });
-      if (clip.manual) continue;
+      if (clip.manual || !project) continue;
       disposeFrames(clip);
       const { frames, ...labels } = result;
       Object.assign(clip, labels, { frames: frames.map(withPreview) });
@@ -129,8 +221,6 @@ async function scan(queue) {
       clip.issues = [error.message];
       clip.review = true;
     }
-    clip.ready = true;
-    clip.withVision = useVision;
     progress.value = index + 1;
     if (index % 6 === 0) render();
   }
@@ -166,7 +256,8 @@ function card(clip) {
   for (const label of labels) badges.append(node("span", label, "badge"));
   if (clip.review) badges.append(node("span", "Review", "badge warn"));
   content.append(node("span", clip.name, "filename"), badges);
-  button.append(preview(image, "No preview"), content);
+  button.append(preview(image, clip.hasFrames ? "Open to see frames" : "No preview"), content);
+  button.disabled = busy;
   button.addEventListener("click", () => editClip(clip));
   return button;
 }
@@ -197,7 +288,7 @@ function render() {
     [clip.path, clip.notes, ...Object.keys(groupFields).map(field => clip[field])]
       .some(value => value?.toLowerCase().includes(query)));
   byId("counts").textContent = project ? visible.length + " shown · " + ready.length + " analyzed · " +
-    ready.filter(clip => clip.review).length + " need review" : "No folder imported";
+    ready.filter(clip => clip.review).length + " need review" : "No footage uploaded";
   updateControls();
 
   const results = byId("results");
@@ -205,7 +296,7 @@ function render() {
   if (!visible.length) {
     const empty = node("div", null, "empty");
     const title = !project ? "Import a footage folder to get started" :
-      !clips.length ? "No supported clips in this folder" :
+      !clips.length ? "Upload footage to this project" :
       ready.length ? "No clips match these filters" : "Waiting for the first clip";
     empty.append(node("strong", title));
     output.append(empty);
@@ -251,7 +342,16 @@ function refreshResults() {
   render();
 }
 
-function editClip(clip) {
+async function editClip(clip) {
+  if (!clip.frames && clip.hasFrames) {
+    try {
+      const search = new URLSearchParams({ project: project.id, id: clip.id });
+      clip.frames = (await api("frames?" + search)).map(withPreview);
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  }
+  if (!project || !clips.includes(clip) || clipDialog.open) return;
   activeClip = clip;
   byId("clip-title").textContent = clip.name;
   const parts = [clip.path];
@@ -315,31 +415,59 @@ function folderValue(input) {
   return input.value.trim().replace(/^"(.*)"$/, "$1");
 }
 
+byId("create-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = event.submitter;
+  button.disabled = true;
+  try {
+    const row = await api("create", { name: byId("project-name").value });
+    byId("project-name").value = "";
+    await openProject(row.id);
+  } catch (error) {
+    byId("account-status").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+byId("back").addEventListener("click", () => {
+  clearProject();
+  show("project");
+  listProjects();
+});
+byId("more-projects").addEventListener("click", () => listProjects(true));
+
 byId("import-form").addEventListener("submit", async event => {
   event.preventDefault();
+  const files = Array.from(source.files);
+  if (!files.length) {
+    status.textContent = "Choose at least one video file.";
+    return;
+  }
   busy = true;
   stopped = false;
   updateControls();
   byId("stop").hidden = true;
-  status.textContent = "Finding clips…";
-  try {
-    const result = await api("import", { folder: folderValue(source) });
-    for (const clip of clips) disposeFrames(clip);
-    project = { id: result.project, root: result.root };
-    clips = result.clips;
-    byId("destination").value = project.root;
-    progress.hidden = true;
-    status.textContent = clips.length ? "" : "No supported video files found.";
-  } catch (error) {
-    status.textContent = error.message;
-    busy = false;
-    updateControls();
-    return;
+  progress.hidden = true;
+  render();
+  byId("stop").hidden = true;
+  const failures = [];
+  for (const [index, file] of files.entries()) {
+    status.textContent = "Uploading " + (index + 1) + " of " + files.length + " · " + file.name;
+    try {
+      const params = new URLSearchParams({ project: project.id, name: file.name });
+      clips.push(await api("upload?" + params, null, file));
+    } catch (error) {
+      failures.push(file.name + " · " + error.message);
+    }
   }
   busy = false;
-  refreshResults();
+  source.value = "";
+  render();
   await scan(candidates());
+  if (failures.length) status.textContent = [clips.length + " clips in project.", ...failures].join(" ");
 });
+
 byId("refresh-model").addEventListener("click", checkModel);
 byId("stop").addEventListener("click", () => {
   stopped = true;
@@ -349,29 +477,44 @@ byId("resume").addEventListener("click", () => scan(candidates()));
 vision.addEventListener("change", updateControls);
 group.addEventListener("change", () => {
   updateSecondary();
+  persistGrouping();
   refreshResults();
 });
-secondary.addEventListener("change", refreshResults);
+secondary.addEventListener("change", () => {
+  persistGrouping();
+  refreshResults();
+});
 byId("search").addEventListener("input", refreshResults);
 byId("review").addEventListener("change", refreshResults);
 byId("close-clip").addEventListener("click", () => clipDialog.close());
-byId("clip-form").addEventListener("submit", event => {
+byId("clip-form").addEventListener("submit", async event => {
   event.preventDefault();
   const form = Object.fromEntries(new FormData(event.currentTarget));
-  const context = cleanLabels({ ...form, notes: byId("notes").value });
-  if (activeClip.lens !== form.lens.trim()) activeClip.lensSource = "Manual";
-  for (const field of Object.keys(groupFields)) activeClip[field] = form[field].trim() || unknown;
-  Object.assign(activeClip, context, { review: !byId("reviewed").checked, manual: true });
-  clipDialog.close();
-  render();
+  const button = event.submitter;
+  button.disabled = true;
+  try {
+    const updated = await api("labels", {
+      project: project.id,
+      id: activeClip.id,
+      labels: { ...form, notes: byId("notes").value },
+      reviewed: byId("reviewed").checked,
+    });
+    Object.assign(activeClip, updated);
+    clipDialog.close();
+    render();
+  } catch (error) {
+    byId("clip-issues").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
 });
+
 byId("csv").addEventListener("click", downloadCsv);
 byId("export").addEventListener("click", () => {
   const grouping = activeFields().map(field => groupFields[field].label).join(" → ");
-  byId("export-detail").textContent = visible.length + " visible clips · " + grouping;
+  byId("export-detail").textContent = clips.filter(clip => clip.ready).length + " analyzed clips · " + grouping;
   byId("export-status").textContent = "";
   byId("export-errors").replaceChildren();
-  byId("destination").value ||= project.root;
   exportDialog.showModal();
 });
 byId("close-export").addEventListener("click", () => exportDialog.close());
@@ -381,14 +524,13 @@ byId("export-form").addEventListener("submit", async event => {
   const button = byId("start-export");
   const output = byId("export-status");
   const fields = activeFields();
-  const rows = visible.map(clip => ({ id: clip.id, ...Object.fromEntries(fields.map(field => [field, labelFor(clip, field)])) }));
   const folder = folderValue(destination);
   destination.disabled = button.disabled = byId("close-export").disabled = true;
   output.textContent = "Copying clips…";
   byId("export-errors").replaceChildren();
   try {
-    const data = await api("export", { project: project.id, destination: folder, fields, clips: rows });
-    output.textContent = data.copied + " of " + rows.length + " copied to " + data.folder;
+    const data = await api("export", { project: project.id, destination: folder, fields });
+    output.textContent = data.copied + " of " + data.total + " copied to " + data.folder;
     byId("export-errors").replaceChildren(...data.errors.map(item => node("li", item.path + " · " + item.reason, "warn")));
   } catch (error) {
     output.textContent = error.message;
@@ -403,3 +545,4 @@ exportDialog.addEventListener("cancel", event => {
 updateSecondary();
 render();
 checkModel();
+setupAccount(onUser).catch(error => byId("auth-status").textContent = error.message);
