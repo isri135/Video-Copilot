@@ -1,0 +1,19 @@
+{
+  "name": "video-copilot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "postinstall": "node scripts/fix-wasm-path.mjs"
+  },
+  "dependencies": {
+    "@6over3/zeroperl-ts": "1.0.10",
+    "@uswriting/exiftool": "1.0.9",
+    "ffmpeg-static": "^5.3.0",
+    "ffprobe-static": "^3.1.0"
+  }
+}

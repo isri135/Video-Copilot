@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Video Copilot</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Video Copilot home"><span class="mark" aria-hidden="true">▶</span> Video Copilot</a>
+    <span class="local"><span aria-hidden="true"></span> Local workspace</span>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="page-title">
+      <h1 id="page-title">Footage organizer</h1>
+      <p>Import a folder of clips, review suggested labels, and build bins for your edit.</p>
+    </section>
+    <div class="workspace">
+      <aside class="setup">
+        <section class="panel">
+          <h2>Source footage</h2>
+          <form id="import-form">
+            <label for="source">Folder path</label>
+            <input id="source" type="text" placeholder="C:\Footage\Wedding" required spellcheck="false" autocomplete="off">
+            <p class="hint">Includes supported video files in subfolders.</p>
+            <label class="toggle"><input id="vision" type="checkbox" disabled> Auto-label with local AI</label>
+            <button class="primary" id="import" type="submit">Import &amp; analyze</button>
+          </form>
+          <div id="scan-actions" hidden>
+            <button id="stop" type="button" hidden>Stop after this clip</button>
+            <button id="resume" type="button" hidden>Continue analysis</button>
+          </div>
+          <progress id="progress" hidden></progress>
+          <p id="scan-status" class="hint" role="status"></p>
+        </section>
+        <section class="panel model">
+          <div class="panel-heading">
+            <h2>Vision model</h2>
+            <button type="button" id="refresh-model">Check status</button>
+          </div>
+          <p id="vision-status" class="hint" role="status">Checking for Ollama…</p>
+          <details id="vision-help">
+            <summary>Set up auto-labeling</summary>
+            <p class="hint">Install and start Ollama, then run this in a terminal and check status again.</p>
+            <code id="model-command">ollama pull gemma3:4b</code>
+            <p class="hint"><a href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">Download Ollama</a></p>
+          </details>
+        </section>
+      </aside>
+      <section class="library" aria-labelledby="library-title">
+        <header class="library-header">
+          <div>
+            <h2 id="library-title">Clip library</h2>
+            <p id="counts" class="hint" aria-live="polite">No folder imported</p>
+          </div>
+          <div class="export-actions">
+            <button id="csv" type="button" disabled>Download CSV</button>
+            <button id="export" type="button" disabled>Export copies</button>
+          </div>
+        </header>
+        <div class="filters">
+          <label><span id="group-label">Group by</span> <select id="group" aria-labelledby="group-label"></select></label>
+          <label><span id="secondary-label">Then by</span> <select id="secondary" aria-labelledby="secondary-label"></select></label>
+          <label class="search">Search <input id="search" type="search" placeholder="Filename or label"></label>
+          <label class="toggle review-filter"><input id="review" type="checkbox"> Needs review</label>
+        </div>
+        <div id="results"></div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="clip-dialog">
+    <div class="dialog-heading"><div><h2 id="clip-title"></h2><p id="clip-path" class="hint"></p></div>
+      <button id="close-clip" type="button" aria-label="Close clip review">Close</button>
+    </div>
+    <div id="frames" class="frames"></div>
+    <form id="clip-form">
+      <div id="clip-fields" class="clip-fields"></div>
+      <label>Notes <textarea id="notes" rows="2" maxlength="500"></textarea></label>
+      <p id="clip-issues" class="hint"></p>
+      <label class="toggle"><input id="reviewed" type="checkbox"> Mark as reviewed</label>
+      <button class="primary" type="submit">Save labels</button>
+    </form>
+  </dialog>
+
+  <dialog id="export-dialog">
+    <div class="dialog-heading"><h2>Export organized copies</h2><button id="close-export" type="button">Close</button></div>
+    <p id="export-detail" class="hint"></p>
+    <form id="export-form">
+      <label for="destination">Destination folder path</label>
+      <input id="destination" type="text" required spellcheck="false" autocomplete="off">
+      <p class="hint">Creates a new export folder within this destination. Source files stay in place.</p>
+      <button class="primary" id="start-export" type="submit">Copy clips</button>
+    </form>
+    <p id="export-status" role="status"></p>
+    <ul id="export-errors"></ul>
+  </dialog>
+</body>
+</html>
